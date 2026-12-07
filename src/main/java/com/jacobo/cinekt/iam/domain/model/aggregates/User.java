@@ -19,7 +19,7 @@ public class User extends AuditableAbstractAggregateRoot<User> {
     @NotBlank
     @Email
     @Size(max = 50)
-    @Column(unique = true)
+    @Column(length = 50, nullable = false, unique = true)
     private String email;
 
     @Getter
