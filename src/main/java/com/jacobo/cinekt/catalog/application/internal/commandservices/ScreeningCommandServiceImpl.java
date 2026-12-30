@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.jacobo.cinekt.catalog.domain.model.aggregates.Screening;
 import com.jacobo.cinekt.catalog.domain.model.commands.CreateScreeningCommand;
 import com.jacobo.cinekt.catalog.domain.services.ScreeningCommandService;
+import com.jacobo.cinekt.catalog.infrastructure.persistence.jpa.repositories.FormatPriceRepository;
 import com.jacobo.cinekt.catalog.infrastructure.persistence.jpa.repositories.MovieRepository;
 import com.jacobo.cinekt.catalog.infrastructure.persistence.jpa.repositories.ScreenRepository;
 import com.jacobo.cinekt.catalog.infrastructure.persistence.jpa.repositories.ScreeningRepository;
@@ -25,13 +26,15 @@ public class ScreeningCommandServiceImpl implements ScreeningCommandService {
     private final ScreeningRepository screeningRepository;
     private final MovieRepository movieRepository;
     private final ScreenRepository screenRepository;
+    private final FormatPriceRepository formatPriceRepository;
     private final Clock clock;
 
     public ScreeningCommandServiceImpl(ScreeningRepository screeningRepository, MovieRepository movieRepository,
-            ScreenRepository screenRepository, Clock clock) {
+            ScreenRepository screenRepository, FormatPriceRepository formatPriceRepository, Clock clock) {
         this.screeningRepository = screeningRepository;
         this.movieRepository = movieRepository;
         this.screenRepository = screenRepository;
+        this.formatPriceRepository = formatPriceRepository;
         this.clock = clock;
     }
 
@@ -50,6 +53,11 @@ public class ScreeningCommandServiceImpl implements ScreeningCommandService {
         }
         if (!command.startTime().isAfter(clock.instant())) {
             throw new InvalidRequestException("A screening must start in the future");
+        }
+        var cinema = screen.getCinema();
+        if (!formatPriceRepository.existsByCinemaIdAndFormat(cinema.getId(), command.format())) {
+            throw new InvalidRequestException(
+                    "Cinema " + cinema.getName() + " has no ticket price for format " + command.format());
         }
 
         var screening = new Screening(movie, screen, command.startTime(), command.format());

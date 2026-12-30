@@ -1,10 +1,14 @@
 package com.jacobo.cinekt.catalog.application.internal.queryservices;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
@@ -28,22 +32,24 @@ class MovieQueryServiceImplTest {
 
     private MovieQueryServiceImpl movieQueryService;
 
+    private static final Instant NOW = Instant.parse("2027-01-10T17:00:00Z");
+
     @BeforeEach
     void setUp() {
-        movieQueryService = new MovieQueryServiceImpl(movieRepository);
+        movieQueryService = new MovieQueryServiceImpl(movieRepository, Clock.fixed(NOW, ZoneId.of("America/Lima")));
     }
 
     @Test
     void aFeaturedFilterOfFalseIsNotTheSameAsNoFilter() {
         // Arrange
-        when(movieRepository.findAllByActiveTrueAndFeaturedOrderByReleaseDateDesc(false)).thenReturn(List.of());
+        when(movieRepository.findNowShowing(NOW, null, false)).thenReturn(List.of());
 
         // Act
-        movieQueryService.handle(new GetAllMoviesQuery(false));
+        movieQueryService.handle(new GetAllMoviesQuery(null, false));
 
         // Assert
-        verify(movieRepository).findAllByActiveTrueAndFeaturedOrderByReleaseDateDesc(false);
-        verify(movieRepository, never()).findAllByActiveTrueOrderByReleaseDateDesc();
+        verify(movieRepository).findNowShowing(NOW, null, false);
+        verify(movieRepository, never()).findNowShowing(NOW, null, null);
     }
 
     @Test
@@ -56,7 +62,7 @@ class MovieQueryServiceImplTest {
 
         // Assert
         verify(movieRepository).findAllByActiveTrueAndUpcomingTrueOrderByReleaseDateAsc();
-        verify(movieRepository, never()).findAllByActiveTrueOrderByReleaseDateDesc();
+        verify(movieRepository, never()).findNowShowing(any(), any(), any());
     }
 
     @Test

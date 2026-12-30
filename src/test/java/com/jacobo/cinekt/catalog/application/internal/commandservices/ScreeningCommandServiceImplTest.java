@@ -32,6 +32,7 @@ import com.jacobo.cinekt.catalog.domain.model.valueobjects.MovieDetails;
 import com.jacobo.cinekt.catalog.domain.model.valueobjects.ScreenDetails;
 import com.jacobo.cinekt.catalog.domain.model.valueobjects.ScreeningFormat;
 import com.jacobo.cinekt.catalog.domain.model.valueobjects.Slug;
+import com.jacobo.cinekt.catalog.infrastructure.persistence.jpa.repositories.FormatPriceRepository;
 import com.jacobo.cinekt.catalog.infrastructure.persistence.jpa.repositories.MovieRepository;
 import com.jacobo.cinekt.catalog.infrastructure.persistence.jpa.repositories.ScreenRepository;
 import com.jacobo.cinekt.catalog.infrastructure.persistence.jpa.repositories.ScreeningRepository;
@@ -54,13 +55,31 @@ class ScreeningCommandServiceImplTest {
     @Mock
     private ScreenRepository screenRepository;
 
+    @Mock
+    private FormatPriceRepository formatPriceRepository;
+
     private ScreeningCommandServiceImpl screeningCommandService;
 
     @BeforeEach
     void setUp() {
         var now = limaTime(2027, 1, 10, 12, 0);
-        screeningCommandService = new ScreeningCommandServiceImpl(
-                screeningRepository, movieRepository, screenRepository, Clock.fixed(now, LIMA));
+        screeningCommandService = new ScreeningCommandServiceImpl(screeningRepository, movieRepository,
+                screenRepository, formatPriceRepository, Clock.fixed(now, LIMA));
+    }
+
+    @Test
+    void aScreeningInAFormatTheCinemaHasNoPriceForIsRejected() {
+        // Arrange
+        givenMovieAndScreen(movieLasting(120), activeScreen());
+        when(formatPriceRepository.existsByCinemaIdAndFormat(any(), eq(ScreeningFormat.FOUR_DX))).thenReturn(false);
+
+        // Act
+        var thrown = catchThrowable(() -> screeningCommandService.handle(
+                new CreateScreeningCommand(MOVIE_ID, SCREEN_ID, limaTime(2027, 1, 11, 15, 0), ScreeningFormat.FOUR_DX)));
+
+        // Assert
+        assertThat(thrown).isInstanceOf(InvalidRequestException.class);
+        verify(screeningRepository, never()).save(any());
     }
 
     @Test
@@ -69,6 +88,7 @@ class ScreeningCommandServiceImplTest {
         var movie = movieLasting(120);
         var screen = activeScreen();
         givenMovieAndScreen(movie, screen);
+        givenTheCinemaHasAPriceForEveryFormat();
         var existing = new Screening(movie, screen, limaTime(2027, 1, 11, 15, 0), ScreeningFormat.TWO_D);
         when(screeningRepository.findOverlappingScreenings(eq(SCREEN_ID), any(), any())).thenReturn(List.of(existing));
 
@@ -85,6 +105,7 @@ class ScreeningCommandServiceImplTest {
     void aScreeningThatDoesNotCrossAnyOtherIsAccepted() {
         // Arrange
         givenMovieAndScreen(movieLasting(120), activeScreen());
+        givenTheCinemaHasAPriceForEveryFormat();
         when(screeningRepository.findOverlappingScreenings(eq(SCREEN_ID), any(), any())).thenReturn(List.of());
         when(screeningRepository.save(any(Screening.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -130,6 +151,10 @@ class ScreeningCommandServiceImplTest {
     private void givenMovieAndScreen(Movie movie, Screen screen) {
         when(movieRepository.findById(MOVIE_ID)).thenReturn(Optional.of(movie));
         when(screenRepository.findById(SCREEN_ID)).thenReturn(Optional.of(screen));
+    }
+
+    private void givenTheCinemaHasAPriceForEveryFormat() {
+        when(formatPriceRepository.existsByCinemaIdAndFormat(any(), any())).thenReturn(true);
     }
 
     private Movie movieLasting(int minutes) {

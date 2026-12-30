@@ -2,6 +2,7 @@ package com.jacobo.cinekt.catalog.infrastructure.persistence.jpa.repositories;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -9,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import com.jacobo.cinekt.catalog.domain.model.aggregates.Screening;
+import com.jacobo.cinekt.catalog.domain.model.entities.Seat;
 
 @Repository
 public interface ScreeningRepository extends JpaRepository<Screening, Long> {
@@ -24,6 +26,15 @@ public interface ScreeningRepository extends JpaRepository<Screening, Long> {
             @Param("end") Instant end);
 
     boolean existsByScreenId(Long screenId);
+
+    @Query("""
+            select seat from Screening s
+            join s.screen sc
+            join sc.seats seat
+            where s.id = :screeningId
+              and seat.id = :seatId
+            """)
+    Optional<Seat> findSeatOfScreening(@Param("screeningId") Long screeningId, @Param("seatId") Long seatId);
 
     @Query("""
             select s from Screening s

@@ -1,5 +1,6 @@
 package com.jacobo.cinekt.catalog.application.internal.queryservices;
 
+import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
 
@@ -18,17 +19,16 @@ import com.jacobo.cinekt.catalog.infrastructure.persistence.jpa.repositories.Mov
 public class MovieQueryServiceImpl implements MovieQueryService {
 
     private final MovieRepository movieRepository;
+    private final Clock clock;
 
-    public MovieQueryServiceImpl(MovieRepository movieRepository) {
+    public MovieQueryServiceImpl(MovieRepository movieRepository, Clock clock) {
         this.movieRepository = movieRepository;
+        this.clock = clock;
     }
 
     @Override
     public List<Movie> handle(GetAllMoviesQuery query) {
-        if (query.featured() == null) {
-            return movieRepository.findAllByActiveTrueOrderByReleaseDateDesc();
-        }
-        return movieRepository.findAllByActiveTrueAndFeaturedOrderByReleaseDateDesc(query.featured());
+        return movieRepository.findNowShowing(clock.instant(), query.cinemaId(), query.featured());
     }
 
     @Override

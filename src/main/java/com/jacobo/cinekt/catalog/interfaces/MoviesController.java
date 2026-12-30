@@ -48,8 +48,9 @@ public class MoviesController {
     }
 
     @GetMapping
-    public ResponseEntity<List<MovieResource>> getAllMovies(@RequestParam(required = false) Boolean featured) {
-        return ResponseEntity.ok(toResources(movieQueryService.handle(new GetAllMoviesQuery(featured))));
+    public ResponseEntity<List<MovieResource>> getNowShowingMovies(@RequestParam(required = false) Long cinemaId,
+            @RequestParam(required = false) Boolean featured) {
+        return ResponseEntity.ok(toResources(movieQueryService.handle(new GetAllMoviesQuery(cinemaId, featured))));
     }
 
     @GetMapping("/upcoming")
