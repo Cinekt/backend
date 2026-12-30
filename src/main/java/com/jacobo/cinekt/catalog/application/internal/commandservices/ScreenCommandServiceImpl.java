@@ -12,6 +12,7 @@ import com.jacobo.cinekt.catalog.domain.model.commands.UpdateScreenCommand;
 import com.jacobo.cinekt.catalog.domain.services.ScreenCommandService;
 import com.jacobo.cinekt.catalog.infrastructure.persistence.jpa.repositories.CinemaRepository;
 import com.jacobo.cinekt.catalog.infrastructure.persistence.jpa.repositories.ScreenRepository;
+import com.jacobo.cinekt.catalog.infrastructure.persistence.jpa.repositories.ScreeningRepository;
 import com.jacobo.cinekt.shared.domain.model.exceptions.ResourceConflictException;
 import com.jacobo.cinekt.shared.domain.model.exceptions.ResourceNotFoundException;
 
@@ -20,10 +21,13 @@ public class ScreenCommandServiceImpl implements ScreenCommandService {
 
     private final ScreenRepository screenRepository;
     private final CinemaRepository cinemaRepository;
+    private final ScreeningRepository screeningRepository;
 
-    public ScreenCommandServiceImpl(ScreenRepository screenRepository, CinemaRepository cinemaRepository) {
+    public ScreenCommandServiceImpl(ScreenRepository screenRepository, CinemaRepository cinemaRepository,
+            ScreeningRepository screeningRepository) {
         this.screenRepository = screenRepository;
         this.cinemaRepository = cinemaRepository;
+        this.screeningRepository = screeningRepository;
     }
 
     @Override
@@ -70,6 +74,10 @@ public class ScreenCommandServiceImpl implements ScreenCommandService {
     @Transactional
     public Screen handle(ReplaceScreenLayoutCommand command) {
         var screen = screenOrThrow(command.screenId());
+        if (screeningRepository.existsByScreenId(command.screenId())) {
+            throw new ResourceConflictException("Screen " + command.screenId()
+                    + " already has screenings, so its seat layout can no longer be replaced");
+        }
         screen.clearLayout();
         screenRepository.flush();
         screen.applyLayout(command.layout());

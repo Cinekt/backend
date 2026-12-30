@@ -28,6 +28,7 @@ import com.jacobo.cinekt.catalog.domain.model.valueobjects.SeatPlacement;
 import com.jacobo.cinekt.catalog.domain.model.valueobjects.SeatType;
 import com.jacobo.cinekt.catalog.infrastructure.persistence.jpa.repositories.CinemaRepository;
 import com.jacobo.cinekt.catalog.infrastructure.persistence.jpa.repositories.ScreenRepository;
+import com.jacobo.cinekt.catalog.infrastructure.persistence.jpa.repositories.ScreeningRepository;
 import com.jacobo.cinekt.shared.domain.model.exceptions.ResourceConflictException;
 import com.jacobo.cinekt.shared.domain.model.exceptions.ResourceNotFoundException;
 
@@ -44,11 +45,31 @@ class ScreenCommandServiceImplTest {
     @Mock
     private CinemaRepository cinemaRepository;
 
+    @Mock
+    private ScreeningRepository screeningRepository;
+
     private ScreenCommandServiceImpl screenCommandService;
 
     @BeforeEach
     void setUp() {
-        screenCommandService = new ScreenCommandServiceImpl(screenRepository, cinemaRepository);
+        screenCommandService = new ScreenCommandServiceImpl(screenRepository, cinemaRepository, screeningRepository);
+    }
+
+    @Test
+    void theLayoutOfAScreenThatAlreadyHasScreeningsCannotBeReplaced() {
+        // Arrange
+        var screen = screenNamed("Sala 1");
+        screen.applyLayout(layoutOf(new SeatPlacement(1, 1, SeatType.REGULAR)));
+        when(screenRepository.findById(SCREEN_ID)).thenReturn(Optional.of(screen));
+        when(screeningRepository.existsByScreenId(SCREEN_ID)).thenReturn(true);
+        var newLayout = layoutOf(new SeatPlacement(1, 1, SeatType.VIP));
+
+        // Act
+        var thrown = catchThrowable(() -> screenCommandService.handle(new ReplaceScreenLayoutCommand(SCREEN_ID, newLayout)));
+
+        // Assert
+        assertThat(thrown).isInstanceOf(ResourceConflictException.class);
+        assertThat(screen.getSeats().get(0).getSeatType()).isEqualTo(SeatType.REGULAR);
     }
 
     @Test
