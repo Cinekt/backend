@@ -28,6 +28,15 @@ public interface ScreeningRepository extends JpaRepository<Screening, Long> {
     boolean existsByScreenId(Long screenId);
 
     @Query("""
+            select s from Screening s
+            join fetch s.movie
+            join fetch s.screen sc
+            join fetch sc.cinema
+            where s.id = :screeningId
+            """)
+    Optional<Screening> findWithMovieScreenAndCinemaById(@Param("screeningId") Long screeningId);
+
+    @Query("""
             select seat from Screening s
             join s.screen sc
             join sc.seats seat

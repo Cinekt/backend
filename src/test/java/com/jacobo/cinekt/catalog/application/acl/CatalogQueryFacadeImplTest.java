@@ -7,8 +7,10 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -61,7 +63,7 @@ class CatalogQueryFacadeImplTest {
     @BeforeEach
     void setUp() {
         catalogQueryFacade = new CatalogQueryFacadeImpl(screeningRepository, formatPriceRepository,
-                seatTypeSurchargeRepository);
+                seatTypeSurchargeRepository, Clock.fixed(Instant.parse("2027-01-11T19:00:00Z"), ZoneOffset.UTC));
         cinema = new Cinema(new CinemaDetails("Cinekt Centro", "Av. Principal 123", null));
         screen = new Screen(cinema, new ScreenDetails("Sala 1"));
     }
@@ -121,6 +123,23 @@ class CatalogQueryFacadeImplTest {
 
         // Assert
         assertThat(thrown).isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void aScreeningThatHasAlreadyStartedIsNotOnSale() {
+        // Arrange: the clock says 19:00 and the screening started at 18:30
+        var details = new MovieDetails("Dune", "Synopsis", 120, "PG-13", "Sci-Fi", null, "Director", "Cast",
+                LocalDate.of(2026, 1, 1), false, false);
+        var startedScreening = new Screening(new Movie(details, Slug.from("Dune")), screen,
+                Instant.parse("2027-01-11T18:30:00Z"), ScreeningFormat.TWO_D);
+        when(screeningRepository.findWithMovieScreenAndCinemaById(SCREENING_ID))
+                .thenReturn(Optional.of(startedScreening));
+
+        // Act
+        var thrown = catchThrowable(() -> catalogQueryFacade.checkScreeningIsOnSale(SCREENING_ID));
+
+        // Assert
+        assertThat(thrown).isInstanceOf(InvalidRequestException.class);
     }
 
     private void givenATwoDScreeningAndASeatOfType(SeatType seatType) {
